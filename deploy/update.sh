@@ -39,7 +39,7 @@ echo "=== Building Application ==="
 
 echo
 echo "=== Updating Containers ==="
-"${COMPOSE[@]}" up -d --wait --wait-timeout 120
+"${COMPOSE[@]}" up -d --remove-orphans --wait --wait-timeout 120
 
 echo
 echo "=== Verifying Deployment ==="

@@ -8,8 +8,6 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
-![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)
-![Grafana](https://img.shields.io/badge/Grafana-F46800?style=for-the-badge&logo=grafana&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)
 ![Bash](https://img.shields.io/badge/Bash-4EAA25?style=for-the-badge&logo=gnubash&logoColor=white)
 ![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
@@ -21,9 +19,8 @@
 DevOps Sentinel is a containerized service-monitoring platform
 developed as an independent, hands-on DevOps engineering project.
 
-The application allows users to register services, monitor their
-availability, store monitoring results, and observe application
-performance through monitoring dashboards.
+The application allows users to register services, check their
+availability, and review stored monitoring results through the REST API.
 
 The main purpose of this project is to demonstrate how different
 DevOps technologies and practices can work together throughout
@@ -81,8 +78,6 @@ The main objectives of DevOps Sentinel are:
 - Implement automated testing and code quality checks.
 - Build continuous integration workflows using GitHub Actions.
 - Identify security vulnerabilities in dependencies and images.
-- Collect application metrics using Prometheus.
-- Visualize application performance using Grafana.
 - Deploy and manage the application in a Linux environment.
 - Implement database backup and recovery procedures.
 - Document the complete development and deployment lifecycle.
@@ -121,13 +116,10 @@ The main objectives of DevOps Sentinel are:
 
 ### Monitoring Features
 
-- Prometheus metrics collection.
-- Grafana dashboard visualization.
-- HTTP request monitoring.
-- HTTP status code monitoring.
-- Request duration measurement.
-- Active request tracking.
-- Prometheus target monitoring.
+- Periodic HTTPS availability checks for registered services.
+- HTTP status codes and response times for each check.
+- Persistent check history in PostgreSQL.
+- Structured worker logs and API health checks.
 
 ### Deployment and Operations
 
@@ -161,8 +153,6 @@ The main objectives of DevOps Sentinel are:
 | Code Quality | Ruff |
 | Dependency Security | pip-audit |
 | Container Security | Trivy |
-| Metrics Collection | Prometheus |
-| Visualization | Grafana |
 | Task Scheduling | Cron |
 | Database Backup | pg_dump |
 | Database Recovery | pg_restore |
@@ -171,13 +161,11 @@ The main objectives of DevOps Sentinel are:
 
 ## 🏗️ System Architecture
 
-DevOps Sentinel consists of five main application services:
+DevOps Sentinel consists of three main application services:
 
 1. FastAPI application.
 2. PostgreSQL database.
 3. Background monitoring worker.
-4. Prometheus monitoring server.
-5. Grafana visualization server.
 
 ### Application Architecture
 
@@ -188,8 +176,6 @@ flowchart TD
     DB[(PostgreSQL Database)]
     Worker[Background Monitoring Worker]
     Services[Registered External Services]
-    Prometheus[Prometheus]
-    Grafana[Grafana Dashboard]
     Backup[Database Backup Files]
 
     Client -->|HTTP Requests| API
@@ -197,8 +183,6 @@ flowchart TD
     Worker -->|Read Services| DB
     Worker -->|Availability Checks| Services
     Worker -->|Store Check Results| DB
-    Prometheus -->|Scrape Metrics| API
-    Grafana -->|PromQL Queries| Prometheus
     DB -->|pg_dump| Backup
 ```
 
@@ -217,7 +201,7 @@ flowchart LR
     Scan[Trivy Scan]
     Image[Validated Image]
     Deploy[Manual Linux Deployment]
-    Monitor[Prometheus and Grafana]
+    Verify[Health Checks and Logs]
 
     Developer --> Git
     Git --> GitHub
@@ -229,7 +213,7 @@ flowchart LR
     Build --> Scan
     Scan --> Image
     Image -.-> Deploy
-    Deploy --> Monitor
+    Deploy --> Verify
 ```
 
 The continuous integration pipeline validates the application.
@@ -241,7 +225,7 @@ and deployment scripts.
 ## 📚 Project Development Roadmap
 
 The project was developed progressively, starting with application
-foundations and ending with monitoring and Linux deployment.
+foundations and ending with local Linux deployment and operations.
 
 The following table summarizes the major development phases.
 
@@ -253,12 +237,11 @@ The following table summarizes the major development phases.
 | Monitoring Logic | Background service checks | Python Worker |
 | Configuration and Automation | Environment variables and scripts | Bash, Python |
 | Testing and Quality | Automated tests and code quality | pytest, Ruff |
-| Stage 07 | Containerization and service orchestration | Docker, Docker Compose |
-| Stage 08 | Continuous integration and security | GitHub Actions, Trivy, pip-audit |
-| Stage 09 | Monitoring and observability | Prometheus, Grafana |
-| Stage 10 | Linux deployment and operations | Linux, Bash, Cron, PostgreSQL |
-| Stage 11 | Kubernetes fundamentals | Planned |
-| Stage 12 | Kubernetes deployment | Planned |
+| Containerization | Containerization and service orchestration | Docker, Docker Compose |
+| CI and Security | Continuous integration and security | GitHub Actions, Trivy, pip-audit |
+| Deployment | Linux deployment and operations | Linux, Bash, Cron, PostgreSQL |
+| Kubernetes Fundamentals | Container orchestration fundamentals | Planned |
+| Kubernetes Deployment | Kubernetes-based application deployment | Planned |
 
 ### Application Foundations
 
@@ -277,7 +260,7 @@ Main activities included:
 - Managing configuration and dependencies.
 - Implementing automated tests.
 
-### Stage 07 — Docker and Docker Compose
+### Docker and Docker Compose
 
 The application was containerized to provide a consistent and
 reproducible runtime environment.
@@ -294,7 +277,7 @@ Main activities included:
 - Configuring container health checks.
 - Managing service dependencies.
 
-### Stage 08 — CI/CD and Security
+### CI/CD and Security
 
 Continuous integration was introduced to automate application
 validation and improve software quality.
@@ -311,24 +294,7 @@ Main activities included:
 - Resolving dependency vulnerabilities.
 - Preventing failed validation from being treated as successful.
 
-### Stage 09 — Monitoring and Observability
-
-Application monitoring was implemented using Prometheus and Grafana.
-
-Main activities included:
-
-- Integrating the Prometheus Python client.
-- Implementing FastAPI metrics middleware.
-- Creating request counters.
-- Measuring request duration.
-- Tracking active requests.
-- Configuring Prometheus scrape targets.
-- Provisioning Grafana data sources.
-- Creating monitoring dashboards.
-- Generating application traffic.
-- Verifying monitoring targets.
-
-### Stage 10 — Linux Deployment and Operations
+### Linux Deployment and Operations
 
 The application was deployed in a local Ubuntu Linux environment
 using WSL2 and Docker Compose.
@@ -339,7 +305,7 @@ Main activities included:
 - Configuring private environment files.
 - Binding application ports to localhost.
 - Resolving host port conflicts.
-- Deploying all five application services.
+- Deploying the API, database, and background worker.
 - Creating deployment verification scripts.
 - Implementing PostgreSQL backup procedures.
 - Implementing database recovery testing.
@@ -359,52 +325,36 @@ as future extensions after completing dedicated Kubernetes learning.
 
 ```text
 devops-sentinel/
-│
 ├── .github/
 │   └── workflows/
-│       └── CI workflow configurations
-│
+│       ├── ci.yml
+│       └── security.yml
 ├── app/
+│   ├── __init__.py
+│   ├── config.py
+│   ├── database.py
 │   ├── main.py
-│   ├── metrics.py
-│   └── Application modules
-│
+│   └── models.py
 ├── worker/
-│   ├── main.py
-│   └── Background monitoring modules
-│
-├── database/
-│   └── Database-related files
-│
+│   ├── __init__.py
+│   └── main.py
 ├── tests/
-│   └── Automated application tests
-│
+│   ├── conftest.py
+│   ├── test_api.py
+│   └── test_worker.py
 ├── scripts/
-│   └── Development and automation scripts
-│
-├── monitoring/
-│   ├── prometheus.yml
-│   └── grafana/
-│       ├── dashboards/
-│       │   └── sentinel.json
-│       └── provisioning/
-│           ├── datasources/
-│           └── dashboards/
-│
+│   ├── backup_compose.sh
+│   ├── backup_postgres.sh
+│   └── check_postgres.sh
 ├── deploy/
 │   ├── verify.sh
 │   ├── backup-db.sh
 │   ├── test-restore.sh
 │   ├── manage.sh
 │   └── update.sh
-│
-├── docs/
-│   ├── STAGE09_MONITORING.md
-│   ├── STAGE10_DEPLOYMENT.md
-│   └── PROJECT_FINAL.md
-│
 ├── .dockerignore
 ├── .gitignore
+├── .env.example
 ├── .env.compose.example
 ├── Dockerfile
 ├── compose.yaml
@@ -415,7 +365,7 @@ devops-sentinel/
 ```
 
 The structure separates application logic, background processing,
-testing, monitoring, deployment automation, and documentation.
+testing, deployment automation, and documentation.
 
 ---
 
@@ -479,7 +429,7 @@ nano .env.compose
 ```
 
 Configure the database credentials, application settings,
-monitoring restrictions, and Grafana credentials.
+and approved monitoring hosts.
 
 Replace example passwords with unique passwords.
 
@@ -494,8 +444,11 @@ docker compose --env-file .env.compose config --quiet
 ### 4. Build and Start the Application
 
 ```bash
-docker compose --env-file .env.compose up -d --build
+docker compose --env-file .env.compose up -d --build --remove-orphans
 ```
+
+The `--remove-orphans` flag removes obsolete containers from this Compose
+project. It does not delete the PostgreSQL named volume or its data.
 
 ### 5. Verify Container Status
 
@@ -503,15 +456,13 @@ docker compose --env-file .env.compose up -d --build
 docker compose --env-file .env.compose ps
 ```
 
-The following five services should be running:
+The following three services should be running:
 
 | Service | Purpose |
 |---|---|
 | api | FastAPI REST API |
 | db | PostgreSQL database |
 | worker | Background monitoring |
-| prometheus | Metrics collection |
-| grafana | Monitoring visualization |
 
 ### 6. Access the Application
 
@@ -522,13 +473,9 @@ The following five services should be running:
 | ReDoc | http://localhost:8001/redoc |
 | OpenAPI | http://localhost:8001/openapi.json |
 | Health Endpoint | http://localhost:8001/health |
-| Application Metrics | http://localhost:8001/metrics/ |
-| Prometheus | http://localhost:9091 |
-| Prometheus Targets | http://localhost:9091/targets |
-| Grafana | http://localhost:3001 |
 
-The current deployment uses ports 8001, 9091, and 3001
-to avoid conflicts with existing local services.
+The API is published on localhost port 8001; the database and worker
+remain on the internal Docker network.
 
 ---
 
@@ -551,8 +498,8 @@ registered services and accessing monitoring information.
 | GET | `/services/{service_id}` | Retrieve a service |
 | PATCH | `/services/{service_id}` | Update a service |
 | DELETE | `/services/{service_id}` | Delete a service |
+| GET | `/checks` | Retrieve recent monitoring checks |
 | GET | `/services/{service_id}/checks` | Retrieve monitoring history |
-| GET | `/metrics/` | Prometheus metrics |
 
 ### Check Application Health
 
@@ -700,18 +647,12 @@ flowchart TD
         API[API Container]
         Worker[Worker Container]
         DB[(PostgreSQL Container)]
-        Prometheus[Prometheus Container]
-        Grafana[Grafana Container]
 
         API --> DB
         Worker --> DB
-        Prometheus --> API
-        Grafana --> Prometheus
     end
 
     Host -->|127.0.0.1:8001| API
-    Host -->|127.0.0.1:9091| Prometheus
-    Host -->|127.0.0.1:3001| Grafana
 ```
 
 ### Build the Application Image
@@ -723,7 +664,7 @@ docker compose --env-file .env.compose build
 ### Start Services
 
 ```bash
-docker compose --env-file .env.compose up -d
+docker compose --env-file .env.compose up -d --remove-orphans
 ```
 
 ### Stop Services
@@ -972,7 +913,6 @@ Examples include:
 
 - Database passwords.
 - Application database connection settings.
-- Grafana administrator credentials.
 
 Only example configuration files should be committed.
 
@@ -997,8 +937,6 @@ The current deployment uses private host bindings.
 | Service | Host Binding |
 |---|---|
 | FastAPI | 127.0.0.1:8001 |
-| Prometheus | 127.0.0.1:9091 |
-| Grafana | 127.0.0.1:3001 |
 | PostgreSQL | Not published |
 | Worker | Not published |
 
@@ -1012,172 +950,50 @@ hardening.
 
 ## 📊 Monitoring and Observability
 
-DevOps Sentinel uses Prometheus and Grafana to monitor
-application behavior and performance.
+The background Python worker checks approved HTTPS services at a
+configurable interval and records the results in PostgreSQL.
+Each check includes its availability status, HTTP status code,
+response time, optional error message, and timestamp.
 
 ### Monitoring Architecture
 
 ```mermaid
 flowchart LR
-    Traffic[Application Requests]
+    Worker[Python Background Worker]
+    Targets[Approved HTTPS Services]
+    DB[(PostgreSQL)]
     API[FastAPI]
-    Middleware[Metrics Middleware]
-    Endpoint[Metrics Endpoint]
-    Prometheus[Prometheus]
-    Grafana[Grafana Dashboard]
-
-    Traffic --> API
-    API --> Middleware
-    Middleware --> Endpoint
-    Prometheus -->|Scrape| Endpoint
-    Grafana -->|Query| Prometheus
+    User[API Client]
+    Worker -->|Availability Checks| Targets
+    Worker -->|Store Check Results| DB
+    API -->|Read History| DB
+    User -->|View Results| API
 ```
 
-### Prometheus
+### Check Service Availability
 
-Prometheus periodically collects application metrics from:
-
-```text
-http://api:8000/metrics/
-```
-
-The internal Docker service address is used instead of
-the host port.
-
-### Application Metrics
-
-| Metric | Type | Purpose |
-|---|---|---|
-| sentinel_http_requests_total | Counter | Total HTTP requests |
-| sentinel_http_request_duration_seconds | Histogram | Request duration |
-| sentinel_http_requests_in_progress | Gauge | Active HTTP requests |
-
-### Metric Labels
-
-Request metrics include relevant labels such as:
-
-- HTTP method.
-- API endpoint.
-- HTTP status code.
-
-### Verify Application Metrics
+Inspect recent check results:
 
 ```bash
-curl -fsS http://localhost:8001/metrics/
+curl -fsS http://localhost:8001/checks
 ```
 
-Filter custom Sentinel metrics:
+Inspect the history of a registered service (replace the ID as needed):
 
 ```bash
-curl -fsS http://localhost:8001/metrics/ | grep sentinel_
+curl -fsS http://localhost:8001/services/1/checks
 ```
 
-### Generate Application Traffic
+### Inspect Health and Logs
 
 ```bash
-for i in {1..30}; do
-    curl -fsS -o /dev/null \
-        http://localhost:8001/health
-done
+curl -fsS http://localhost:8001/health
+docker compose --env-file .env.compose logs --tail=100 api worker
 ```
 
-Allow Prometheus time to collect the generated metrics.
+The health endpoint checks database connectivity, and the worker's
+structured logs report service check results and errors.
 
-### Verify Prometheus
-
-Open:
-
-http://localhost:9091/targets
-
-Check that the configured monitoring targets are UP.
-
-### PromQL Queries
-
-#### Total HTTP Requests
-
-```promql
-sum(sentinel_http_requests_total)
-```
-
-#### HTTP Requests per Second
-
-```promql
-sum(rate(sentinel_http_requests_total[5m]))
-```
-
-#### Requests by HTTP Method
-
-```promql
-sum by (method) (
-    rate(sentinel_http_requests_total[5m])
-)
-```
-
-#### Requests by Status Code
-
-```promql
-sum by (status_code) (
-    rate(sentinel_http_requests_total[5m])
-)
-```
-
-#### Server Error Rate
-
-```promql
-sum(
-    rate(
-        sentinel_http_requests_total{
-            status_code=~"5.."
-        }[5m]
-    )
-)
-```
-
-#### Average Request Duration
-
-```promql
-sum(
-    rate(sentinel_http_request_duration_seconds_sum[5m])
-)
-/
-sum(
-    rate(sentinel_http_request_duration_seconds_count[5m])
-)
-```
-
-#### 95th Percentile Request Duration
-
-```promql
-histogram_quantile(
-    0.95,
-    sum by (le) (
-        rate(
-            sentinel_http_request_duration_seconds_bucket[5m]
-        )
-    )
-)
-```
-
-#### Active Requests
-
-```promql
-sentinel_http_requests_in_progress
-```
-
-### Grafana
-
-Grafana provides visual dashboards using Prometheus as
-the data source.
-
-Open:
-
-http://localhost:3001
-
-The monitoring dashboard is provisioned through files
-stored in the monitoring directory.
-
-The dashboard visualizes application request activity,
-HTTP status codes, and request duration.
 
 ---
 
@@ -1201,18 +1017,12 @@ flowchart TD
         API[FastAPI]
         DB[(PostgreSQL)]
         Worker[Monitoring Worker]
-        Prometheus[Prometheus]
-        Grafana[Grafana]
     end
 
     Windows --> WSL
     WSL --> API
-    WSL --> Prometheus
-    WSL --> Grafana
     API --> DB
     Worker --> DB
-    Prometheus --> API
-    Grafana --> Prometheus
 ```
 
 ### Port Configuration
@@ -1220,19 +1030,15 @@ flowchart TD
 | Service | Host Port | Container Port |
 |---|---:|---:|
 | FastAPI | 8001 | 8000 |
-| Prometheus | 9091 | 9090 |
-| Grafana | 3001 | 3000 |
 | PostgreSQL | Private | 5432 |
 
-The host ports were changed to resolve conflicts with existing
-local services.
-
-Internal container ports remain unchanged.
+The API uses host port 8001 and container port 8000.
+PostgreSQL is not published to the host.
 
 ### Deploy the Application
 
 ```bash
-docker compose --env-file .env.compose up -d --build
+docker compose --env-file .env.compose up -d --build --remove-orphans
 ```
 
 ### Verify Deployment
@@ -1252,9 +1058,7 @@ The script checks:
 - Docker Compose configuration.
 - Container status.
 - API health endpoint.
-- Application metrics.
-- Prometheus health.
-- Grafana health.
+- Recent service check results from the API.
 
 ### Deployment Scope
 
@@ -1537,31 +1341,19 @@ docker compose --env-file .env.compose logs api db
 
 Verify database health and application configuration.
 
-### Prometheus Target Is Down
+### No Recent Monitoring Results
 
-Check Prometheus logs:
-
-```bash
-docker compose --env-file .env.compose logs prometheus
-```
-
-Verify that the application metrics endpoint is available:
+Check that at least one service is registered and enabled:
 
 ```bash
-curl -fsS http://localhost:8001/metrics/
+curl -fsS http://localhost:8001/services
+docker compose --env-file .env.compose logs --tail=100 worker
 ```
 
-Check the internal Prometheus target configuration.
+Verify the target is an approved public HTTPS host, check its error
+message in the monitoring history, and allow the worker's configured
+interval to elapse before checking again.
 
-### Grafana Dashboard Has No Data
-
-Verify:
-
-- Prometheus is running.
-- Prometheus scrape targets are UP.
-- The Grafana data source is configured correctly.
-- Application traffic has been generated.
-- The selected dashboard time range is appropriate.
 
 ### GitHub HTTPS Authentication Failure
 
@@ -1591,13 +1383,8 @@ git push origin main
 
 ## 📋 Project Documentation
 
-Additional project documentation is available in the docs directory.
-
-| Document | Description |
-|---|---|
-| [Monitoring Documentation](docs/STAGE09_MONITORING.md) | Prometheus, Grafana, and application metrics |
-| [Deployment Documentation](docs/STAGE10_DEPLOYMENT.md) | Linux deployment and operational procedures |
-| [Final Project Documentation](docs/PROJECT_FINAL.md) | Complete project overview |
+The README is the main project documentation. The FastAPI application
+also exposes interactive Swagger UI at `/docs` and OpenAPI at `/openapi.json`.
 
 ---
 
@@ -1656,7 +1443,6 @@ multiple areas of DevOps engineering.
 - Dependency management.
 - Database integration.
 - Automated testing.
-- Application metrics.
 
 ### Docker
 
@@ -1683,13 +1469,10 @@ multiple areas of DevOps engineering.
 
 ### Monitoring and Observability
 
-- Prometheus.
-- Grafana.
-- PromQL.
-- Application instrumentation.
-- HTTP request monitoring.
-- Latency monitoring.
-- Dashboard visualization.
+- Service availability checks.
+- HTTP status and response time tracking.
+- Persistent monitoring history.
+- Health endpoints and structured logs.
 
 ### Deployment and Operations
 
@@ -1746,9 +1529,8 @@ DevOps and infrastructure engineering topics.
 
 ### Observability
 
-- Alertmanager integration.
+- Automated alerting.
 - Centralized logging.
-- Grafana Loki.
 - Distributed tracing.
 - OpenTelemetry.
 - Infrastructure monitoring.
@@ -1781,18 +1563,17 @@ Docker Compose–based application lifecycle.
 | Automated Testing | Implemented |
 | GitHub Actions CI | Implemented |
 | Security Scanning | Implemented |
-| Prometheus Monitoring | Implemented |
-| Grafana Dashboards | Implemented |
+| Service Check History and Logs | Implemented |
 | Local Linux Deployment | Implemented |
-| Backup and Recovery Scripts | Stage 10 |
-| Deployment Management Scripts | Stage 10 |
+| Backup and Recovery Scripts | Implemented |
+| Deployment Management Scripts | Implemented |
 | Automated Remote Deployment | Planned |
 | Cloud Infrastructure | Planned |
 | Terraform | Planned |
 | Kubernetes | Planned |
 | Helm | Planned |
 
-The current milestone covers Stages 01–10.
+The current milestone covers development, containerization, CI, and local deployment.
 
 Kubernetes integration will be introduced in future versions
 after completing dedicated Kubernetes learning.
@@ -1809,9 +1590,8 @@ connecting it to a database, running background tasks,
 containerizing services, and managing their communication.
 
 I also learned how to automate testing and code quality checks,
-identify security vulnerabilities, collect application metrics,
-visualize performance, and manage an application deployment
-in a Linux environment.
+identify security vulnerabilities, inspect service check history,
+and manage an application deployment in a Linux environment.
 
 Some of the most important lessons were:
 
@@ -1867,7 +1647,7 @@ project to apply DevOps engineering concepts in a complete
 application environment.
 
 The project uses open-source technologies including Python,
-FastAPI, PostgreSQL, Docker, Prometheus, and Grafana.
+FastAPI, PostgreSQL, Docker, and GitHub Actions.
 
 ---
 
