@@ -3,6 +3,7 @@ def test_root(client):
 
     assert response.status_code == 200
     assert response.json()["application"] == "DevOps Sentinel"
+    assert set(response.json()) == {"application", "version", "documentation"}
 
 
 def test_health(client):

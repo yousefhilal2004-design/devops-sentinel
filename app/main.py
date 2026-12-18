@@ -5,7 +5,6 @@ from fastapi import FastAPI, HTTPException, Query
 from psycopg import errors
 
 from app.database import get_connection, init_db
-from app.metrics import MetricsMiddleware, metrics_app
 from app.models import (
     CheckResponse,
     ServiceCreate,
@@ -52,14 +51,6 @@ app = FastAPI(
 )
 
 # ==========================================
-# STAGE 09 - PROMETHEUS METRICS
-# ==========================================
-
-app.add_middleware(MetricsMiddleware)
-app.mount("/metrics", metrics_app)
-
-
-# ==========================================
 # ROOT ENDPOINT
 # ==========================================
 
@@ -70,7 +61,6 @@ def root():
         "application": "DevOps Sentinel",
         "version": "0.4.0",
         "documentation": "/docs",
-        "metrics": "/metrics",
     }
 
 

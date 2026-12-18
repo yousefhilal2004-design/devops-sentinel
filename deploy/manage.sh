@@ -15,7 +15,7 @@ case "$ACTION" in
 
     start)
         echo "Starting DevOps Sentinel..."
-        "${COMPOSE[@]}" up -d
+        "${COMPOSE[@]}" up -d --remove-orphans
         ;;
 
     stop)
