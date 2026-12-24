@@ -9,6 +9,14 @@ pipeline {
         disableConcurrentBuilds()
     }
 
+    parameters {
+        booleanParam(
+            name: 'SIMULATE_STAGING_FAILURE',
+            defaultValue: false,
+            description: 'Local staging rollback drill: reject the candidate after verification.'
+        )
+    }
+
     stages {
         stage('Checkout') {
             steps {
@@ -87,6 +95,7 @@ pipeline {
                     docker build \\
                         --label org.opencontainers.image.source=https://github.com/yousefhilal2004-design/devops-sentinel \\
                         --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \\
+                        --label "com.devops-sentinel.rollback-drill=${SIMULATE_STAGING_FAILURE:-false}" \\
                         -t "$IMAGE_REF" .
                 '''
             }
@@ -163,10 +172,7 @@ pipeline {
 
         stage('Deploy Staging') {
             when {
-                expression {
-                    // Checkout cleans the workspace; this file exists only after publishing.
-                    return fileExists('published-image.txt')
-                }
+                expression { return fileExists('published-image.txt') }
             }
             steps {
                 withCredentials([
@@ -180,63 +186,14 @@ pipeline {
                         variable: 'STAGING_DB_PASSWORD'
                     )
                 ]) {
-                    sh '''
-                        set +x
-                        set -eu
-                        umask 077
-                        export DOCKER_CONFIG=$(mktemp -d)
-                        cleanup_registry() {
-                            docker logout ghcr.io >/dev/null 2>&1 || true
-                            rm -rf "$DOCKER_CONFIG"
-                        }
-                        trap cleanup_registry EXIT
-
-                        SENTINEL_IMAGE=$(cat published-image.txt)
-                        export SENTINEL_IMAGE
-                        printf '%s\\n' "$SENTINEL_IMAGE" | grep -Eq '^ghcr[.]io/yousefhilal2004-design/devops-sentinel@sha256:[a-f0-9]{64}$'
-                        printf '%s' "$STAGING_DB_PASSWORD" | grep -Eq '^[a-fA-F0-9]{48}$'
-
-                        dc() {
-                            docker compose -p devops-sentinel-staging -f compose.staging.yaml "$@"
-                        }
-
-                        printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \\
-                            --username "$GHCR_USERNAME" --password-stdin
-
-                        echo "Deploying verified staging image: $SENTINEL_IMAGE"
-                        dc config --quiet
-                        dc pull api worker
-                        # The PostgreSQL 17 image is already available from tests.
-                        # Never rebuild the verified application artifact during deploy.
-                        dc up -d --no-build --pull never --wait --wait-timeout 150
-                        dc ps
-
-                        echo "Verifying staging API and database connectivity"
-                        curl --max-time 10 -fsS http://127.0.0.1:8002/health
-                        echo
-                        curl --max-time 10 -fsS -o /dev/null http://127.0.0.1:8002/services
-                        curl --max-time 10 -fsS -o /dev/null http://127.0.0.1:8002/checks?limit=1
-
-                        for service in api worker; do
-                            CID=$(dc ps -q "$service")
-                            test -n "$CID"
-                            test "$(docker inspect --format '{{.State.Running}}' "$CID")" = true
-                            test "$(docker inspect --format '{{.Config.Image}}' "$CID")" = "$SENTINEL_IMAGE"
-                        done
-
-                        # Save the verified release identity outside the ephemeral workspace.
-                        STATE_DIR="$HOME/.sentinel-staging"
-                        mkdir -p "$STATE_DIR"
-                        if [ -f "$STATE_DIR/last-good-image" ]; then
-                            cp "$STATE_DIR/last-good-image" "$STATE_DIR/previous-good-image"
-                        fi
-                        printf '%s\\n' "$SENTINEL_IMAGE" > "$STATE_DIR/last-good-image.tmp"
-                        mv "$STATE_DIR/last-good-image.tmp" "$STATE_DIR/last-good-image"
-                        cp published-image.txt deployed-image.txt
-                        echo "Staging deployment verified successfully."
-                    '''
+                    sh 'bash deploy/staging-release.sh'
                 }
-                archiveArtifacts artifacts: 'deployed-image.txt', fingerprint: true
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'deployed-image.txt,rolled-back-image.txt',
+                        allowEmptyArchive: true, fingerprint: true
+                }
             }
         }
     }
