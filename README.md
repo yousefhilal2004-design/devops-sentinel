@@ -8,6 +8,8 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
+![Jenkins](https://img.shields.io/badge/Jenkins-D24939?style=for-the-badge&logo=jenkins&logoColor=white)
+![GHCR](https://img.shields.io/badge/GHCR-24292F?style=for-the-badge&logo=github&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)
 ![Bash](https://img.shields.io/badge/Bash-4EAA25?style=for-the-badge&logo=gnubash&logoColor=white)
 ![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
@@ -33,6 +35,13 @@ deployment, and database recovery.
 
 Rather than focusing on individual tools separately, DevOps Sentinel
 combines these technologies into a single practical system.
+
+**Verified CI/CD milestone:** Jenkins automatically detects Git changes, runs
+18 automated tests against an isolated PostgreSQL database, builds and verifies
+an image, publishes it to GHCR, and deploys the exact digest to local staging.
+A controlled rollback drill restored the prior verified API and worker image
+while the staging database remained running. See the [Jenkins CI/CD guide](docs/jenkins-ci.md).
+This is a WSL-based learning deployment, not a public production environment.
 
 ---
 
@@ -76,7 +85,8 @@ The main objectives of DevOps Sentinel are:
 - Containerize application components using Docker.
 - Orchestrate multiple services using Docker Compose.
 - Implement automated testing and code quality checks.
-- Build continuous integration workflows using GitHub Actions.
+- Build continuous integration workflows using GitHub Actions and Jenkins.
+- Publish verified images to GHCR and automate local staging deployment and application rollback.
 - Identify security vulnerabilities in dependencies and images.
 - Deploy and manage the application in a Linux environment.
 - Implement database backup and recovery procedures.
@@ -109,7 +119,9 @@ The main objectives of DevOps Sentinel are:
 - Service dependency management.
 - Internal Docker networking.
 - Persistent Docker volumes.
-- Automated continuous integration.
+- Automated CI with GitHub Actions and Jenkins (Pipeline as Code).
+- Automatic SCM polling for the trusted Jenkins branch.
+- Commit/build-number image tags and verified GHCR digests.
 - Automated testing and linting.
 - Dependency vulnerability auditing.
 - Trivy container vulnerability scanning.
@@ -130,7 +142,9 @@ The main objectives of DevOps Sentinel are:
 - Database recovery testing.
 - Scheduled backups using cron.
 - Application management scripts.
-- Manual deployment update workflow.
+- Manual development deployment update workflow.
+- Automated isolated staging deployment and post-deployment health verification.
+- Tested application-image rollback after a simulated release rejection.
 
 ---
 
@@ -148,7 +162,9 @@ The main objectives of DevOps Sentinel are:
 | Repository Hosting | GitHub |
 | Containerization | Docker |
 | Container Orchestration | Docker Compose |
-| Continuous Integration | GitHub Actions |
+| Continuous Integration | GitHub Actions, Jenkins |
+| Container Registry | GitHub Container Registry (GHCR) |
+| Continuous Deployment | Jenkins, Docker Compose (local staging) |
 | Automated Testing | pytest |
 | Code Quality | Ruff |
 | Dependency Security | pip-audit |
@@ -189,36 +205,24 @@ flowchart TD
 ### Development and Delivery Workflow
 
 ```mermaid
-flowchart LR
-    Developer[Developer]
-    Git[Git Repository]
-    GitHub[GitHub]
-    CI[GitHub Actions]
-    Quality[Code Quality]
-    Tests[Automated Tests]
-    Audit[Dependency Audit]
-    Build[Docker Build]
-    Scan[Trivy Scan]
-    Image[Validated Image]
-    Deploy[Manual Linux Deployment]
-    Verify[Health Checks and Logs]
-
-    Developer --> Git
-    Git --> GitHub
-    GitHub --> CI
-    CI --> Quality
-    CI --> Tests
-    CI --> Audit
-    CI --> Build
-    Build --> Scan
-    Scan --> Image
-    Image -.-> Deploy
-    Deploy --> Verify
+flowchart TD
+    Git[GitHub repository] --> Actions[GitHub Actions CI and security]
+    Git --> Jenkins[Jenkins SCM polling]
+    Jenkins --> Tests[pytest and disposable PostgreSQL]
+    Tests -->|Pass| Build[Docker build and image verification]
+    Tests -->|Fail| Failed[Failed build; no release]
+    Build --> Registry[GHCR: verified image digest]
+    Registry --> Staging[Local staging: Docker Compose]
+    Staging --> Check{Health and release checks pass?}
+    Check -->|Yes| Good[Record last-good digest]
+    Check -->|No| Rollback[Restore last-good app image]
+    Rollback --> Recover[Verify recovered service and fail release]
 ```
 
-The continuous integration pipeline validates the application.
-Deployment is currently performed manually using Docker Compose
-and deployment scripts.
+GitHub Actions provides independent code-quality and security checks. Jenkins
+runs its own tests and image verification before publishing and deploying to
+staging. GitHub Actions security results are not currently a required gate in
+the Jenkins publishing job. The existing development deployment remains manual.
 
 ---
 
@@ -239,7 +243,9 @@ The following table summarizes the major development phases.
 | Testing and Quality | Automated tests and code quality | pytest, Ruff |
 | Containerization | Containerization and service orchestration | Docker, Docker Compose |
 | CI and Security | Continuous integration and security | GitHub Actions, Trivy, pip-audit |
-| Deployment | Linux deployment and operations | Linux, Bash, Cron, PostgreSQL |
+| Jenkins CI/CD | Pipeline as Code, SCM polling, image publishing | Jenkins, pytest, GHCR |
+| Deployment | Linux operations and automated local staging | Linux, Bash, Cron, PostgreSQL, Docker Compose |
+| Recovery Drill | Verify release rejection and restore last-good digest | Jenkins, Bash, GHCR |
 | Kubernetes Fundamentals | Container orchestration fundamentals | Planned |
 | Kubernetes Deployment | Kubernetes-based application deployment | Planned |
 
@@ -293,6 +299,8 @@ Main activities included:
 - Scanning container images using Trivy.
 - Resolving dependency vulnerabilities.
 - Preventing failed validation from being treated as successful.
+- Adding a version-controlled Jenkinsfile, SCM polling and registry credentials.
+- Publishing verified AMD64 image manifests and archiving their digests.
 
 ### Linux Deployment and Operations
 
@@ -311,7 +319,10 @@ Main activities included:
 - Implementing database recovery testing.
 - Preparing scheduled backups using cron.
 - Creating deployment management scripts.
-- Preparing manual deployment updates.
+- Preparing manual development deployment updates.
+- Configuring a separate Jenkins-managed staging environment on port 8002.
+- Verifying health, database connectivity and running API/worker image identities.
+- Exercising automatic application-image rollback in staging.
 - Completing project documentation.
 
 ### Future Stages
@@ -351,13 +362,18 @@ devops-sentinel/
 │   ├── backup-db.sh
 │   ├── test-restore.sh
 │   ├── manage.sh
-│   └── update.sh
+│   ├── update.sh
+│   └── staging-release.sh
+├── docs/
+│   └── jenkins-ci.md
 ├── .dockerignore
 ├── .gitignore
 ├── .env.example
 ├── .env.compose.example
 ├── Dockerfile
+├── Jenkinsfile
 ├── compose.yaml
+├── compose.staging.yaml
 ├── pyproject.toml
 ├── requirements.txt
 ├── requirements-dev.txt
@@ -811,10 +827,13 @@ application database.
 
 ## 🔄 CI/CD Pipeline
 
-DevOps Sentinel uses GitHub Actions to automate application
-validation.
+DevOps Sentinel combines GitHub Actions for code-quality and security checks
+with a version-controlled Jenkins CI/CD pipeline for registry publishing and
+staging delivery.
 
-The CI pipeline provides feedback about code quality, testing,
+### GitHub Actions CI
+
+The GitHub Actions workflows provide feedback about code quality, testing,
 dependency security, and container security.
 
 ### Pipeline Components
@@ -865,9 +884,38 @@ flowchart TD
 
 [GitHub Actions Workflows](https://github.com/yousefhilal2004-design/devops-sentinel/actions)
 
-The current project implements continuous integration and a
-manual deployment workflow. Fully automated deployment and
-automatic rollback remain future improvements.
+### Jenkins CI/CD
+
+| Stage | Responsibility |
+|---|---|
+| Checkout | Retrieve the configured Git revision; tag images by commit and build number |
+| Automated Tests | Run 18 pytest tests using a disposable PostgreSQL 17 database |
+| Build Docker Image | Package the tested revision, including source and revision labels |
+| Verify Image | Check non-root user, Python version and application imports |
+| Publish to GHCR | Push the AMD64 image and archive its immutable registry digest |
+| Deploy Staging | Pull the exact digest, start separate Compose services and verify health |
+| Automatic Rollback | Restore the prior verified image if the release gate fails |
+
+See [Jenkins setup, credential IDs, deployment and rollback guide](docs/jenkins-ci.md)
+for the reproducible workflow. Registry and DB credentials are stored in
+Jenkins, not in source code. The staging job is for trusted local builds only.
+
+### Verified rollback drill
+
+In Jenkins build #11, all 18 tests passed, the candidate was published and
+deployed, and a simulated post-deployment release gate deliberately rejected it.
+Jenkins restored the previous digest and verified the API, worker and database.
+
+| Evidence | Result |
+|---|---|
+| Candidate digest | `sha256:783f18bc1e5e…` |
+| Restored known-good digest | `sha256:62e3365ba10a…` |
+| API health after recovery | Healthy; database connected |
+| Jenkins release status | FAILURE (intentional release rejection) |
+
+The staging DB volume was preserved. A single-host Compose rollout can have a
+brief service interruption. This exercise demonstrates application-image rollback,
+not database schema rollback or guaranteed zero downtime.
 
 ---
 
@@ -1029,11 +1077,13 @@ flowchart TD
 
 | Service | Host Port | Container Port |
 |---|---:|---:|
-| FastAPI | 8001 | 8000 |
-| PostgreSQL | Private | 5432 |
+| Development FastAPI | 8001 (localhost) | 8000 |
+| Jenkins staging FastAPI | 8002 (localhost) | 8000 |
+| PostgreSQL (both environments) | Private | 5432 |
 
-The API uses host port 8001 and container port 8000.
-PostgreSQL is not published to the host.
+The development and staging Compose projects have separate networks and named
+volumes. PostgreSQL is not published to the host. Jenkins staging is described
+in the [deployment guide](docs/jenkins-ci.md).
 
 ### Deploy the Application
 
@@ -1177,7 +1227,8 @@ application administration.
 | backup-db.sh | Create PostgreSQL backups |
 | test-restore.sh | Test database recovery |
 | manage.sh | Manage application services |
-| update.sh | Perform manual deployment updates |
+| update.sh | Perform manual development deployment updates |
+| staging-release.sh | Deploy and verify published digests; restore last-known-good staging image |
 
 ### Application Management
 
@@ -1280,8 +1331,9 @@ Run the update script:
 ./deploy/update.sh
 ```
 
-Automatic rollback is not implemented in the current
-deployment workflow.
+This manual development update script does not automatically roll back.
+Jenkins staging uses the separate `deploy/staging-release.sh` script for
+verified application-image rollback.
 
 ---
 
@@ -1420,7 +1472,8 @@ multiple areas of DevOps engineering.
 - Structured commits.
 - Remote repository management.
 - SSH authentication.
-- GitHub Actions integration.
+- GitHub Actions and Jenkins integration.
+- Version-controlled pipelines and feature-branch development.
 - Project documentation.
 
 ### Networking
@@ -1466,6 +1519,8 @@ multiple areas of DevOps engineering.
 - Container vulnerability scanning.
 - Secret management.
 - Basic container hardening.
+- Registry authentication, immutable image digests and artifact traceability.
+- Automated deployment and rollback with Jenkins.
 
 ### Monitoring and Observability
 
@@ -1482,7 +1537,9 @@ multiple areas of DevOps engineering.
 - Database backup.
 - Database recovery testing.
 - Scheduled backups.
-- Manual deployment updates.
+- Manual development deployment updates.
+- Automated staging deployments and health verification.
+- Recovery from an intentionally rejected release.
 - Operational troubleshooting.
 
 ---
@@ -1511,12 +1568,11 @@ DevOps and infrastructure engineering topics.
 
 ### CI/CD
 
-- Container registry integration.
-- Automated deployment pipelines.
-- Deployment environments.
-- Automated rollback.
-- GitOps workflows.
-- Release automation.
+- Dedicated remote staging and production deployment environments.
+- Integrated security approval gates for Jenkins publishing.
+- Signed images, published attestations and stronger release provenance.
+- GitOps workflows and versioned release automation.
+- Database migration compatibility and configuration rollback.
 
 ### Security
 
@@ -1562,6 +1618,10 @@ Docker Compose–based application lifecycle.
 | Docker Compose | Implemented |
 | Automated Testing | Implemented |
 | GitHub Actions CI | Implemented |
+| Jenkins CI and SCM polling | Implemented and verified |
+| GHCR image publishing by digest | Implemented and verified |
+| Automated local staging deployment | Implemented and verified |
+| Application-image rollback (controlled drill) | Implemented and verified |
 | Security Scanning | Implemented |
 | Service Check History and Logs | Implemented |
 | Local Linux Deployment | Implemented |
@@ -1573,7 +1633,8 @@ Docker Compose–based application lifecycle.
 | Kubernetes | Planned |
 | Helm | Planned |
 
-The current milestone covers development, containerization, CI, and local deployment.
+The current milestone covers development, containerization, CI/CD, GHCR image
+publishing, automated local staging deployment and a tested rollback drill.
 
 Kubernetes integration will be introduced in future versions
 after completing dedicated Kubernetes learning.
@@ -1599,7 +1660,8 @@ Some of the most important lessons were:
 - Troubleshooting container startup failures.
 - Resolving host port conflicts.
 - Managing application configuration securely.
-- Investigating failed CI workflows.
+- Investigating failed CI workflows and registry manifest compatibility.
+- Validating automatic polling, digest-based releases and a rollback drill.
 - Updating vulnerable dependencies.
 - Understanding the importance of persistent storage.
 - Preparing database backup and recovery procedures.
