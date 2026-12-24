@@ -140,7 +140,9 @@ pipeline {
                         printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \\
                             --username "$GHCR_USERNAME" --password-stdin
                         docker tag "$IMAGE_REF" "$REMOTE_IMAGE"
-                        docker push "$REMOTE_IMAGE"
+                        # Lab compatibility: publish just the tested AMD64 manifest.
+                        # The remote image will not carry the local index/attestations.
+                        docker push --platform linux/amd64 "$REMOTE_IMAGE"
 
                         # Confirm the image exists remotely; preserve its immutable digest.
                         INSPECTION=$(docker buildx imagetools inspect "$REMOTE_IMAGE")
