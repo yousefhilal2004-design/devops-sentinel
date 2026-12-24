@@ -191,25 +191,10 @@ pipeline {
                         }
                         trap cleanup_registry EXIT
 
-                        export SENTINEL_IMAGE=$(cat published-image.txt)
-                        printf '%s\\n' "$SENTINEL_IMAGE" | grep -Eq '^ghcr[.]io/yousefhilal2004-design/devops-sentinel@sha256:[a-f0-9]{64} {
-            echo 'Pipeline completed successfully!'
-        }
-        failure {
-            echo 'Pipeline failed. Check Console Output.'
-        }
-    }
-}
-
-                        printf '%s' "$STAGING_DB_PASSWORD" | grep -Eq '^[a-fA-F0-9]{48} {
-            echo 'Pipeline completed successfully!'
-        }
-        failure {
-            echo 'Pipeline failed. Check Console Output.'
-        }
-    }
-}
-
+                        SENTINEL_IMAGE=$(cat published-image.txt)
+                        export SENTINEL_IMAGE
+                        printf '%s\\n' "$SENTINEL_IMAGE" | grep -Eq '^ghcr[.]io/yousefhilal2004-design/devops-sentinel@sha256:[a-f0-9]{64}$'
+                        printf '%s' "$STAGING_DB_PASSWORD" | grep -Eq '^[a-fA-F0-9]{48}$'
 
                         dc() {
                             docker compose -p devops-sentinel-staging -f compose.staging.yaml "$@"
