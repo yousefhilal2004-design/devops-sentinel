@@ -1,0 +1,68 @@
+# Isolated local staging environment; never use the development database.
+name: devops-sentinel-staging
+
+x-sentinel-env: &sentinel-env
+  APP_NAME: DevOps Sentinel Staging
+  APP_ENV: staging
+  DATABASE_URL: postgresql://sentinel:${STAGING_DB_PASSWORD:?Set staging DB password}@db:5432/sentinel_staging
+  ALLOWED_MONITOR_HOSTS: example.com
+  MONITOR_INTERVAL_SECONDS: "30"
+  MONITOR_TIMEOUT_SECONDS: "5"
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:?Set staging DB password}
+      POSTGRES_DB: sentinel_staging
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinel -d sentinel_staging"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  api:
+    image: ${SENTINEL_IMAGE:?Set the verified GHCR image digest}
+    restart: unless-stopped
+    environment: *sentinel-env
+    ports:
+      - "127.0.0.1:8002:8000"
+    networks:
+      - frontend
+      - backend
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    image: ${SENTINEL_IMAGE:?Set the verified GHCR image digest}
+    restart: unless-stopped
+    command: ["python", "-m", "worker.main"]
+    environment: *sentinel-env
+    networks:
+      - backend
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+networks:
+  frontend:
+  backend:
+
+volumes:
+  postgres_data:
