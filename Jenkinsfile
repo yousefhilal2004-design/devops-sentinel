@@ -1,4 +1,4 @@
-// DevOps Sentinel - trusted local Jenkins CI pipeline.
+// DevOps Sentinel - trusted local Jenkins CI and image publishing pipeline.
 // Use a trusted local node for this learning lab. Do not run untrusted
 // pull-request code with Docker access on the Jenkins controller.
 pipeline {
@@ -13,8 +13,10 @@ pipeline {
         stage('Checkout') {
             steps {
                 deleteDir()
-                checkout scm
                 script {
+                    def scmVars = checkout scm
+                    env.SOURCE_BRANCH = scmVars.GIT_BRANCH ?: ''
+                    echo "Source branch: ${env.SOURCE_BRANCH}"
                     def revision = sh(
                         script: 'git rev-parse --short=12 HEAD',
                         returnStdout: true
@@ -81,7 +83,12 @@ pipeline {
 
         stage('Build Docker Image') {
             steps {
-                sh 'docker build -t "$IMAGE_REF" .'
+                sh '''
+                    docker build \\
+                        --label org.opencontainers.image.source=https://github.com/yousefhilal2004-design/devops-sentinel \\
+                        --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \\
+                        -t "$IMAGE_REF" .
+                '''
             }
         }
 
@@ -95,6 +102,60 @@ pipeline {
                     docker image inspect --format '{{.Id}}' "$IMAGE_REF"
                     echo "Validated image: $IMAGE_REF"
                 '''
+            }
+        }
+
+        stage('Publish to GHCR') {
+            when {
+                expression {
+                    // This private lab job builds only the branches we trust.
+                    return env.SOURCE_BRANCH in [
+                        'origin/main', 'main', 'refs/remotes/origin/main', 'refs/heads/main',
+                        'origin/feature/jenkins-ci', 'feature/jenkins-ci',
+                        'refs/remotes/origin/feature/jenkins-ci', 'refs/heads/feature/jenkins-ci'
+                    ]
+                }
+            }
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'ghcr-credentials',
+                    usernameVariable: 'GHCR_USERNAME',
+                    passwordVariable: 'GHCR_TOKEN'
+                )]) {
+                    sh '''
+                        set +x
+                        set -eu
+                        export DOCKER_CONFIG=$(mktemp -d)
+
+                        cleanup_registry() {
+                            docker logout ghcr.io >/dev/null 2>&1 || true
+                            rm -rf "$DOCKER_CONFIG"
+                        }
+                        trap cleanup_registry EXIT
+
+                        REGISTRY_REPO=ghcr.io/yousefhilal2004-design/devops-sentinel
+                        TAG=$(printf '%s' "$IMAGE_REF" | cut -d: -f2)
+                        REMOTE_IMAGE="$REGISTRY_REPO:$TAG"
+
+                        printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \\
+                            --username "$GHCR_USERNAME" --password-stdin
+                        docker tag "$IMAGE_REF" "$REMOTE_IMAGE"
+                        docker push "$REMOTE_IMAGE"
+
+                        # Confirm the image exists remotely; preserve its immutable digest.
+                        INSPECTION=$(docker buildx imagetools inspect "$REMOTE_IMAGE")
+                        printf '%s\\n' "$INSPECTION"
+                        DIGEST=$(printf '%s\\n' "$INSPECTION" | awk '/^Digest:/ {print $2; exit}')
+                        case "$DIGEST" in
+                            sha256:*) ;;
+                            *) echo "Could not verify published image digest"; exit 1 ;;
+                        esac
+                        printf '%s@%s\\n' "$REGISTRY_REPO" "$DIGEST" > published-image.txt
+                        printf '%s\\n' "$REMOTE_IMAGE" > published-tag.txt
+                        echo "Published and verified: $REMOTE_IMAGE"
+                    '''
+                }
+                archiveArtifacts artifacts: 'published-image.txt,published-tag.txt', fingerprint: true
             }
         }
     }
